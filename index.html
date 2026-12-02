@@ -463,6 +463,37 @@ const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     }
   } catch (err) {
     console.warn('يتم العرض من الذاكرة المحلية:', err);
+    const { data: dbProducts, error: prodError } = await _supabase
+  .from('products')
+  .select('*')
+  .order('id', { ascending: true });
+
+if (!prodError && Array.isArray(dbProducts) && dbProducts.length > 0) {
+  const existingProducts = Array.isArray(appData.products) ? appData.products : [];
+  const defaultGroupId =
+    (Array.isArray(appData.groups) && appData.groups[0] && appData.groups[0].id) || null;
+  const defaultDoorId =
+    (Array.isArray(appData.doors) && appData.doors[0] && appData.doors[0].id) || null;
+
+  const mappedDbProducts = dbProducts.map((item) => ({
+    ...item,
+    groupId: item.groupId || item.group_id || defaultGroupId,
+    doorId: item.doorId || item.door_id || defaultDoorId,
+  }));
+
+  const seenIds = new Set(existingProducts.map((p) => String(p.id)));
+  const mergedProducts = [...existingProducts];
+
+  for (const p of mappedDbProducts) {
+    if (!seenIds.has(String(p.id))) {
+      seenIds.add(String(p.id));
+      mergedProducts.push(p);
+    }
+  }
+
+  appData.products = mergedProducts;
+  localStorage.setItem('store_app_data', JSON.stringify(appData));
+}
   }
       // ضمان ربط كل منتج موجود ببابه ومجموعته بشكل حصري ونظيف
       appData.products.forEach(p => {
